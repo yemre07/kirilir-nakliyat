@@ -1,0 +1,16 @@
+export const ACHIEVEMENTS = [
+  { id: 'bardak', icon: '🫖', name: 'Tek Bardak Kalmadı', desc: 'Bir bölümde bütün çay bardaklarını kır.' },
+  { id: 'dengeci', icon: '⚖️', name: 'Profesyonel Dengeci', desc: 'Hiç eşya kırmadan teslimat yap.' },
+  { id: 'olum', icon: '💀', name: 'Ölümden Döndü', desc: 'Bir bölümde beş ucuz atlatma gerçekleştir.' },
+  { id: 'hizli', icon: '👟', name: 'Hızlı ve Pişman', desc: 'Yolun yarısından çoğunu sprintle geçip teslimat yap.' },
+  { id: 'muze', icon: '🏺', name: 'Müze Soyguncusu', desc: 'Ming vazosunu sağlam teslim et.' },
+  { id: 'nemo', icon: '🐟', name: 'Nemo Özgür', desc: 'Akvaryumu kır. Balık memnun, müşteri değil.' },
+  { id: 'kombo', icon: '💥', name: 'Zincirleme Felaket', desc: 'Kısa aralıkla en az üç eşya kır.' },
+  { id: 'bessaniye', icon: '🖐️', name: 'Beş Saniye Kuralı', desc: 'Yere düşen sağlam bir eşyayı geri topla.' },
+  { id: 'paket', icon: '🎁', name: 'Altın Burunlu', desc: 'Bir bölümdeki üç altın paketi de bul.' },
+  { id: 'kedi', icon: '🐈', name: 'Kedi Haklı', desc: 'Şişman kediye çarp. Özür dilemen beklenmiyor.' },
+  { id: 'boks', icon: '🥊', name: 'Sanat Çarptı', desc: 'Tablonun arkasındaki eldivenle tanış.' },
+  { id: 'havuz', icon: '🩱', name: 'Mayo Getirmemiştim', desc: 'Havuza düş.' },
+  { id: 'maraton', icon: '🏃', name: 'Sonsuz Mesai', desc: 'Sonsuz Kaos modunda 300 metreye ulaş.' },
+  { id: 'kariyer', icon: '👑', name: 'Prestijli Kurye', desc: 'Bir bölümü S notuyla bitir.' },
+];
