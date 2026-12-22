@@ -13,7 +13,8 @@ export class InputManager {
     addEventListener('blur', () => { this.reset(); this.actions.blur?.(); });
     addEventListener('mousemove', e => { if (this.enabled && !this.touch) this.mouse = Math.max(-1, Math.min(1, this.mouse + (e.movementX || 0) * .0062 * this.sensitivity)); });
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.lockWanted) { this.lockWanted = false; this.actions.unlocked?.(); } });
-    canvas.addEventListener('click', () => { if (this.enabled) this.lock(); }); canvas.addEventListener('mousedown', () => { if (this.enabled && document.pointerLockElement) this.actions.fire?.(); });
+    canvas.addEventListener('click', () => { if (this.enabled) this.lock(); }); canvas.addEventListener('mousedown', (e) => { if (this.enabled && document.pointerLockElement) this.actions[e.button === 2 ? 'fire2' : 'fire']?.(); }); canvas.addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('wheel', e => { if (this.enabled && document.pointerLockElement && performance.now() - (this._wh || 0) > 130) { this._wh = performance.now(); this.actions.wheel?.(e.deltaY > 0 ? 1 : 0); } }, { passive: true });
   }
   on(code, fn) { this.actions[code] = fn; }
   // Fare imleci oyunda gizlenir; tarayıcı izin vermezse oyun yine de çalışır.

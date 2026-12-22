@@ -1,11 +1,14 @@
-// 4 kişilik yarış parkuru: geniş zemin, geniş engeller, sürpriz kutu sıraları. Tohum aynıysa herkeste aynı parkur çıkar.
+// 5 kişilik yarış parkuru: geniş zemin, geniş engeller, kart kutuları, seçim kapıları, bahşişler. Tohum aynıysa herkeste aynı parkur çıkar.
 import * as THREE from 'three';
 import { G, M, Glow, Decal, mesh, group, gold } from './Kit.js';
 import { Tex, rng } from './TextureFactory.js';
 import * as Pr from './Props.js';
+import { CollisionManager } from '../engine/CollisionManager.js';
+import { ITEM_KEYS } from '../data/items.js';
+import { COLORS } from '../race/powers.js';
 import { KINDS, shell, block, sign, buildChunk, BACK_LEN, CHUNK_LEN } from './LevelBuilder.js';
 
-export const RACE_W = 8.5; const P = Math.PI, W = RACE_W, bare = { bare: true };
+export const RACE_W = 8.5, START_X = [-6, -3, 0, 3, 6]; const P = Math.PI, W = RACE_W, bare = { bare: true };
 const white = () => M('#ffffff', { r: .7 });
 const checker = (b, l, rows = 2) => { const n = 17, s = W * 2 / n; for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) b.g.add(mesh(G.pl(s, s), (i + r) % 2 ? M('#14171f', { r: .8 }) : white(), -W + s * (i + .5), .021, b.z(l + r * s), -P / 2)); };
 const gate = (b, l, text, c) => { for (const s of [1, -1]) { b.g.add(mesh(G.cyl(.16, .2, 4.2, 16), M(c, { r: .4 }), s * (W - .5), 2.1, b.z(l))); b.round(s * (W - .5), l, .24, 4.2); } b.g.add(mesh(G.box(W * 2 - .8, 1, .24, .06), M(c, { r: .45 }), 0, 4.4, b.z(l)), mesh(G.pl(8, .86), Decal(Tex.label(text, { w: 1200, h: 130, bg: null, fg: '#14213d', border: null, size: 104 })), 0, 4.4, b.z(l) + .13)); };
@@ -13,7 +16,7 @@ const gate = (b, l, text, c) => { for (const s of [1, -1]) { b.g.add(mesh(G.cyl(
 Object.assign(KINDS, {
   rback(b) { shell(b, bare); },
   rstart(b) {
-    shell(b, bare); [-5.1, -1.7, 1.7, 5.1].forEach((x, i) => b.g.add(mesh(G.ring(.62, .8, 36), Glow(['#ffc629', '#4cc9f0', '#ff5fa2', '#3ddc97'][i], 1.2), x, .02, b.z(4.5), -P / 2)));
+    shell(b, bare); START_X.forEach((x, i) => b.g.add(mesh(G.ring(.62, .8, 36), Glow(COLORS[i], 1.2), x, .02, b.z(4.5), -P / 2)));
     checker(b, 6.4, 1); gate(b, 6.6, 'NAKLİYE SAVAŞLARI', '#ffc629');
   },
   rslalom(b) { shell(b, bare); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) block(b, -5.4 + j * 5 + (i % 2) * 1.9 + (b.r() - .5) * 1.2, 4 + i * 4.3, (i * 3 + j) % 4); },
@@ -44,14 +47,38 @@ Object.assign(KINDS, {
     for (const s of [1, -1]) { b.add(Pr.balloons(s + 1), s * (W - 1.2), 0, 8); b.add(Pr.gifts(2), s * (W - 1.6), 0, 12, .4); b.solid(s * (W - 1.6), 12, .4, .34, .7); }
   },
 });
+// Seçim kapıları: duvar yolu tamamen keser, herkes bir kapıdan geçmek zorundadır. Duvarlar hizasında karar kesinleşir.
+const doorway = (b, l, doors, h = 2.5) => {
+  const n = doors.length, w = W * 2 / n, wall = M('#26335c', { r: .55 });
+  for (let i = 0; i <= n; i++) { const x = -W + i * w, hx = i && i < n ? .4 : .3; b.g.add(mesh(G.box(hx * 2, h, .5, .06), wall, x, h / 2, b.z(l)), mesh(G.box(hx * 2 + .1, .16, .6, .05), M('#ffc629', { r: .5 }), x, h + .02, b.z(l))); b.solid(x, l, hx, .27, h + .3); }
+  doors.forEach((d, i) => { const x = -W + (i + .5) * w, bw = w - .9; b.g.add(mesh(G.box(bw, 1.5, .2, .06), M(d.c, { r: .45 }), x, h + .75, b.z(l)), mesh(G.pl(bw - .15, 1.36), Decal(Tex.label(d.t, { w: 900, h: Math.round(900 * 1.36 / (bw - .15)), bg: null, fg: '#14213d', border: null, size: n > 2 ? 92 : 74, stripes: false })), x, h + .75, b.z(l) + .11), mesh(G.pl(bw, 2.4), Glow(d.c, .9, .38), x, .025, b.z(l - 1.5), -P / 2)); });
+  return doors;
+};
+Object.assign(KINDS, {
+  rgate(b, p) { shell(b, bare); b.gate = { key: p.key, wait: p.wait || 0, z: b.z(9), doors: doorway(b, 9, p.doors) }; b.light(0, 3, 6, '#ffd98a', 1.1); },
+  // Yol ayrımı: ortada duvar, bir yanı tehlikeli ve bahşişli
+  rfork(b, p) {
+    shell(b, bare); const R = { t: 'KESTİRME\ntehlikeli, bahşişli', c: '#ff6b5e', risk: 1 }, S = { t: 'ASFALT\ngüvenli, boş', c: '#3ddc97' }, doors = p.side ? [S, R] : [R, S], s = p.side ? 1 : -1; b.gate = { key: p.key, wait: 0, z: b.z(1.6), doors: doorway(b, 1.6, doors) };
+    b.g.add(mesh(G.box(.5, 1.7, 13, .06), M('#e0a57c', { r: .85 }), 0, .85, b.z(8.3)), mesh(G.box(.6, .16, 13.1, .05), M('#ffc629', { r: .5 }), 0, 1.74, b.z(8.3))); b.solid(0, 8.3, .26, 6.5, 1.8);
+    if (p.kind === 0) for (const [l, i] of [[4.6, 1], [8, 3], [11.4, 5]]) b.haz('punch', { l, side: s, i, at: W - .08, phase: l * .2 }); else if (p.kind === 1) { b.haz('dancers', { l: 5.6, x: s * 4.4, r: 1.6 }); b.haz('dancers', { l: 11, x: s * 4.4, r: 1.6, dir: -1, phase: 2 }); } else for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) b.haz('fountain', { x: s * (2 + i * 2.4 + (r % 2) * .8), l: 4.6 + r * 3.4, phase: (i % 2) * 1.8 + r * .5 });
+    b.coins = []; for (let i = 0; i < 9; i++) b.coins.push([s * (4.3 + Math.sin(i * 1.1) * 2.4), 3.6 + i * 1.15]);
+  },
+  rcheck(b, p) { shell(b, bare); checker(b, 6, 1); gate(b, 6.2, 'ETAP ÇİZGİSİ', '#4cc9f0'); b.check = { key: p.key, z: b.z(6.2) }; b.light(0, 3.4, 6, '#4cc9f0', 1.4); },
+});
 const POOL = ['rslalom', 'rwet', 'rrobot', 'rbots', 'rhurdle', 'rcat', 'rtrolley', 'rstatue', 'rdancers', 'rcarpet', 'rfountain', 'rpunch', 'rlaser', 'rsqueeze'];
-// Dönüş: { chunks, boxes: [{x,z}], finishZ, depotZ }
-export function buildRace(seed, theme, scene, n = 11) {
-  const r = rng(seed), pool = [...POOL]; for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  const mids = pool.slice(0, n); mids.splice(n >> 1, 0, 'rdepot'); const kinds = ['rback', 'rstart', ...mids, 'rfinish'], boxes = []; let z = BACK_LEN, k = 0;
-  const chunks = kinds.map((kind, i) => {
-    const len = kind === 'rback' ? BACK_LEN : kind === 'rfinish' ? 20 : CHUNK_LEN, c = buildChunk(kind, { W: RACE_W }, theme, z, len, (seed % 997) + i * 7, scene);
-    if (i > 1 && i < kinds.length - 1 && i % 2 === 0) { const off = (k++ % 2) * 1.2 - .6; for (const x of [-5.7, -1.9, 1.9, 5.7]) boxes.push({ x: x + off, z: z - .9 }); } z -= len; return c;
+const mix = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// spec: rounds.js içindeki tur tarifi. Dönüş: { chunks, boxes, gates, checks, coins, picks, finishZ, depots }
+export function buildRace(spec, seed, theme, scene) {
+  const r = rng(seed), mids = []; let pool = []; while (mids.length < spec.n) { if (!pool.length) { pool = mix(POOL, r); if (pool[0] === mids.at(-1)?.[0]) pool.push(pool.shift()); } mids.push([pool.shift(), {}]); }
+  // Özel parçalar oransal yerlerine, iki yedek eşya noktası üçte birlere
+  const extra = [...spec.sp(r), [.36, 'rdepot', {}], [.72, 'rdepot', {}]].sort((a, b) => b[0] - a[0]); for (const [at, k, p] of extra) mids.splice(Math.round(at * spec.n), 0, [k, p]);
+  const kinds = [['rback', {}], ['rstart', {}], ...mids, ['rfinish', {}]], boxes = [], coins = [], picks = [], special = new Set(['rgate', 'rfork', 'rdepot', 'rcheck']), types = mix(ITEM_KEYS, r); let z = BACK_LEN, k = 0;
+  const chunks = kinds.map(([kind, p], i) => {
+    const len = kind === 'rback' ? BACK_LEN : kind === 'rfinish' ? 20 : CHUNK_LEN, c = buildChunk(kind, { ...p, W: RACE_W }, theme, z, len, (seed % 997) + i * 7, scene), mid = i > 1 && i < kinds.length - 1, free = (x, zz, m) => !c.shapes.some(s => CollisionManager.test(s, x, zz, m));
+    if (mid && i % 2 === 0 && kind !== 'rfork') { const off = (k++ % 2) * 1.2 - .6; for (const x of [-6.4, -3.2, 0, 3.2, 6.4]) boxes.push({ x: x + off, z: z - .9 }); }
+    if (mid && spec.picks && i % 2 && picks.length < spec.picks * 4) { const h = picks.length / 4 % 2 * 4; mix(types.slice(h, h + 4), r).forEach((type, j) => picks.push({ type, x: -6 + j * 4, z: z - .9 })); }
+    if (c.coins) for (const [x, l] of c.coins) { if (free(x, z - l, .4)) coins.push({ x, z: z - l }); } else if (mid && !special.has(kind)) { const x = (r() - .5) * 13, l0 = 3 + r() * 7; for (let j = 0; j < 3; j++) if (free(x, z - l0 - j * 1.3, .5)) coins.push({ x, z: z - l0 - j * 1.3 }); }
+    z -= len; return c;
   });
-  return { chunks, boxes, finishZ: chunks.at(-1).trigger, depotZ: chunks.find(c => c.depotZ !== undefined).depotZ };
+  return { chunks, boxes, coins, picks, gates: chunks.filter(c => c.gate).map(c => c.gate), checks: chunks.filter(c => c.check).map(c => c.check), finishZ: chunks.at(-1).trigger, depots: chunks.filter(c => c.depotZ !== undefined).map(c => c.depotZ) };
 }

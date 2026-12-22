@@ -7,7 +7,7 @@ export class PlayerController {
   reset(x, z) {
     Object.assign(this.pos, { x, y: 0, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); this.prev = { x, y: 0, z };
     this.ground = true; this.coyote = 0; this.buffer = 0; this.surface = 'normal'; this.stun = 0; this.sprinting = false; this.acc = { x: 0, y: 0, z: 0 }; this.landed = 0; this.jumped = false;
-    this.safe = { x, z }; this.push = { x: 0, z: 0 }; this.slipAmt = 0; this.jolt = 0; this.airTime = 0; this.stepLift = 0; this.boost = 1;
+    this.safe = { x, z }; this.push = { x: 0, z: 0 }; this.slipAmt = 0; this.jolt = 0; this.airTime = 0; this.stepLift = 0; this.boost = this.grav = 1;
   }
   knock(dx, dz, p) { this.vel.x += dx * p; this.vel.z += dz * p; this.stun = Math.max(this.stun, .32); }
   launch(vy) { this.vel.y = vy; this.ground = false; this.coyote = 0; }
@@ -26,7 +26,7 @@ export class PlayerController {
     // Zıplama: coyote time + jump buffering + kısa basınca alçak zıplama
     this.coyote = this.ground ? .11 : this.coyote - dt; this.buffer = inp.jump ? .13 : this.buffer - dt;
     if (this.buffer > 0 && this.coyote > 0) { v.y = JUMP; this.ground = false; this.coyote = 0; this.buffer = 0; this.jumped = true; }
-    if (!this.ground) { v.y -= GRAV * (v.y > 0 && !inp.jumpHeld ? 1.7 : 1) * dt; this.airTime += dt; }
+    if (!this.ground) { v.y -= GRAV * this.grav * (v.y > 0 && !inp.jumpHeld ? 1.7 : 1) * dt; this.airTime += dt; }
     p.x += (v.x + this.push.x) * dt; p.z += (v.z + this.push.z) * dt; p.y += v.y * dt;
     col.resolve(this, RADIUS, 1.7, onHit);
     const g = col.ground(p.x, p.z, p.y);

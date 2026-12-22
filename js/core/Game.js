@@ -30,6 +30,8 @@ import { TouchControls, isTouch, touchText } from './TouchControls.js';
 import { RaceMode } from '../race/RaceMode.js';
 import { Room } from '../race/Room.js';
 import { CARGO } from '../race/powers.js';
+import { ROUNDS } from '../race/rounds.js';
+import { ROUND_COUNT } from '../race/Match.js';
 
 const DT = 1 / 120, DEG = 180 / Math.PI, clamp = THREE.MathUtils.clamp;
 
@@ -40,7 +42,7 @@ export class Game {
     if (isTouch()) { document.body.classList.add('touch'); this.touch = this.input.touch = new TouchControls(document.getElementById('touch'), this.input, { pause: () => this.pause(), power: () => this.usePower() }); }
   }
   get race() { return this.sess?.race || null; }
-  usePower() { const r = this.race; if (r && this.input.enabled) r.use(r.me); }
+  usePower() { const r = this.race; if (r && this.input.enabled) r.fire(); }
   // Telefonda tam ekran + yatay (desteklemeyen tarayıcı sessizce geçer)
   goFull() { if (!this.touch || document.fullscreenElement) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => screen.orientation?.lock?.('landscape').catch(() => { }), () => { }); } catch { } }
   async init(progress) {
@@ -54,8 +56,9 @@ export class Game {
   applySettings() { const s = this.save.d.settings; this.audio.s = s; this.audio.apply(); this.rig.shakeK = s.shake; this.input.sensitivity = s.sens; if (this.perf && this.perf.modeSet !== s.quality) { this.perf.modeSet = s.quality; this.perf.setMode(s.quality); } if (this.tower) this.tower.stack.config.assist = s.assist; }
   _bindKeys() {
     const i = this.input; i.on('KeyR', () => { if (this.state.is(S.PLAYING, S.GAME_OVER) && this.sess && !this.race) this.restart(); }); i.on('KeyM', () => { this.save.d.settings.muted = !this.save.d.settings.muted; this.save.save(); this.audio.apply(); this.ui.toast(this.save.d.settings.muted ? 'Ses kapalı' : 'Ses açık'); });
-    i.on('KeyF', () => this.usePower()); i.on('fire', () => this.usePower());
-    i.on('Escape', () => { if (this.race && this.ui.cur) this.ui.back(() => this.resume()); else if (this.state.is(S.PLAYING)) this.pause(); else if (this.state.is(S.PAUSED)) this.ui.back(() => this.resume()); else this.ui.back(); }); i.on('unlocked', () => { if (this.state.is(S.PLAYING) && !this.sess?.cine) this.pause(); }); i.on('blur', () => { if (this.state.is(S.PLAYING) && !this.sess?.cine && !this.race) this.pause(); });
+    i.on('KeyF', () => this.usePower()); i.on('fire', () => this.usePower()); const R = (f) => () => { const r = this.race; if (r && this.input.enabled) f(r); };
+    for (let n = 1; n <= 4; n++) i.on('Digit' + n, R(r => r.sel ? r.pick(n - 1) : n < 3 && r.swap(n - 1))); i.on('KeyX', R(r => r.swap())); i.on('KeyC', R(r => r.cancel())); i.on('wheel', (d) => R(r => r.sel ? r.pick(null, d) : r.swap())()); i.on('fire2', R(r => r.sel ? r.cancel() : r.swap()));
+    i.on('Escape', () => { if (this.race?.sel && !this.ui.cur) this.race.cancel(); else if (this.race && this.ui.cur) this.ui.back(() => this.resume()); else if (this.state.is(S.PLAYING)) this.pause(); else if (this.state.is(S.PAUSED)) this.ui.back(() => this.resume()); else this.ui.back(); }); i.on('unlocked', () => { if (this.state.is(S.PLAYING) && !this.sess?.cine) this.pause(); }); i.on('blur', () => { if (this.state.is(S.PLAYING) && !this.sess?.cine && !this.race) this.pause(); });
     const skip = () => { if (this.sess?.cine && this.sess.cineT > .6) this.sess.cine.finish(); }; i.on('Enter', skip); i.on('Space', skip); i.on('F3', (e) => { e.preventDefault(); this.ui.hud.toggleDebug(); });
   }
   // Engellerin gördüğü dar arayüz
@@ -68,8 +71,12 @@ export class Game {
   toMenu() { this.endSession(); if (!this.state.is(S.MENU)) this.state.go(S.MENU); this.input.enabled = false; this.input.unlock(); this.menu = new MenuScene(this.scene, this.env); this.pc.reset(0, .6); this.tower.load(['akvaryum', 'cay', 'kure', 'burger'], { stability: 1.2, sway: 1.1, assist: 1 }); this.rig.pos.set(-3, 5, 12); this.rig.look.set(0, 2, 0); this.audio.playMusic('menu'); this.audio.ambience(null); this.audio.muffle(false); this.ui.show('main'); this.fx.clear(); }
   startLevel(id) { this._start(LEVELS.find(l => l.id === id), false); }
   startEndless() { this._start(ENDLESS, true); }
-  startRace(cfg) { cfg.th = Object.values(THEMES)[cfg.theme]; this._start({ id: 'race', name: 'Nakliye Savaşları', items: CARGO[cfg.cargo], stability: 1.5, sway: .5, bpm: 140 }, false, cfg); }
-  endRace(table) { const s = this.sess; if (!s?.race || s.closed) return; s.closed = true; s.race.over = true; const me = table.find(r => r.id === this.room.me); if (me) { this.save.d.money += me.pts * 10; this.save.save(); } this.ui.table = table; this.ui.note.clear(); this.input.enabled = false; this.input.unlock(); this.touch?.show(false); this.ui.hud.stop(); this.ui.rhud.stop(); this.state.go(S.LEVEL_COMPLETE); this.ui.show('raceres'); this.audio.playMusic('menu'); this.audio.play('cash'); }
+  startRace(cfg) { cfg.th = Object.values(THEMES)[cfg.theme]; const R = ROUNDS[cfg.round - 1]; this._start({ id: 'race', name: R.name, items: CARGO[cfg.cargo], stability: 1.5, sway: .5, bpm: 132 + cfg.round * 2 }, false, cfg); }
+  _closeRace() { const s = this.sess; if (!s?.race || s.closed) return false; s.closed = true; s.race.over = true; s.race.sel = null; this.ui.note.clear(); this.input.enabled = false; this.input.unlock(); this.touch?.show(false); this.ui.hud.stop(); this.ui.rhud.stop(); this.state.go(S.LEVEL_COMPLETE); this.audio.playMusic('menu'); return true; }
+  // Tur sonucu
+  endRace(res) { if (!this._closeRace()) return; const me = res.table.find(r => r.id === this.room.me); if (me?.pts > 0) { this.save.d.money += me.pts * 20; this.save.save(); } this.ui.res = res; this.ui.show('raceres'); this.audio.play('cash'); }
+  // Maç sonu: kürsü
+  endMatch(res) { this._closeRace(); this.ui.res = res; this.ui.show('final'); this.audio.play(res.table[0]?.id === this.room.me ? 'fanfare' : 'cheer'); }
   restart() { if (this.race) return; const d = this.sess.def, e = this.sess.endless; this._start(d, e); }
   _start(def, endless, race) {
     if (!this.state.go(S.PLAYING)) return; this.endSession(); this.menu?.dispose(); this.menu = null; this.ui.hideAll(); this.input.reset(); this.input.enabled = true; this.input.lock(); this.touch?.show(true, race); if (!race) this.goFull();
@@ -77,7 +84,7 @@ export class Game {
     this.timeScale = 1; this.hitstop = 0; this.pc.reset(0, -4.5); this.player.yaw = Math.PI; if (race) { this.env.set(race.th); s.race = new RaceMode(this, race); s.chunks = s.race.chunks; s.chunks.forEach(c => this.col.addChunk(c)); s.trigger = s.race.finishZ; const m = s.race.me; this.pc.reset(m.x0, m.z0); this._anchors(); } else if (endless) { s.dir = new EndlessDirector(this.scene, (Date.now() % 99991) + 1, (c) => { s.chunks.push(c); this.col.addChunk(c); this._anchors(); }, (c) => { this.col.removeChunk(c); s.chunks.splice(s.chunks.indexOf(c), 1); c.dispose(); this._anchors(); }); this.env.set(s.dir.themeAt(0)); s.dir.update(0); }
     else { this.env.set(THEMES[def.theme]); s.chunks = buildLevel(def, THEMES[def.theme], this.scene); s.chunks.forEach(c => this.col.addChunk(c)); const f = s.chunks.at(-1); s.trigger = f.trigger; s.finish = f; this._anchors(); }
     this.tower.load(def.items, { stability: def.stability, sway: def.sway, assist: this.save.d.settings.assist }); s.items0 = def.items.length; this.rig.snap(this.pc.pos, this.tower.stack.height); this.rig.pos.add(new THREE.Vector3(-3.5, 1.5, -6)); this.pipe.bloom.strength = this.env.theme.bloom;
-    this.audio.playMusic(endless || race ? 'endless' : def.theme, def.bpm); this.audio.ambience(this.env.theme.id); this.audio.muffle(false); this.ui.hud.start(s, this); if (race) { this.ui.rhud.start(); return; } this.ui.note.boss(say('start')); this.audio.play('phone', { vol: .7 });
+    this.audio.playMusic(endless || race ? 'endless' : def.theme, def.bpm); this.audio.ambience(this.env.theme.id); this.audio.muffle(false); this.ui.hud.start(s, this); if (race) { this.ui.rhud.start(s.race, ROUND_COUNT); s.race.begin(); return; } this.ui.note.boss(say('start')); this.audio.play('phone', { vol: .7 });
   }
   _anchors() { this.env.anchors = this.sess ? this.sess.chunks.flatMap(c => c.lights) : []; }
   endSession() {
@@ -106,7 +113,11 @@ export class Game {
   achieve(id) { const d = this.save.d; if (d.ach[id]) return; d.ach[id] = Date.now(); this.save.save(); this.ui.note.achievement(ACHIEVEMENTS.find(a => a.id === id)); this.audio.play('buy'); }
 
   // ————— Döngü —————
-  start() { if (this.running) return; this.running = true; this.last = performance.now(); this.pipe.renderer.setAnimationLoop((t) => this._frame(t)); }
+  start() {
+    if (this.running) return; this.running = true;
+    // Sekme arkadayken tarayıcı kareleri durdurur. Çevrimiçi yarış herkes için donmasın diye simülasyonu işçi saatiyle sürdür.
+    try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),40)'], { type: 'text/javascript' }))); w.onmessage = () => { if (document.hidden && this.room.online && this.race) { const n = performance.now(), dt = Math.min(.1, (n - (this._bg || n)) / 1000); this._bg = n; this.last = n; if (dt > 0) this.tick(dt); } else this._bg = 0; }; } catch (e) { console.warn('Arka plan saati yok', e); }
+    this.last = performance.now(); this.pipe.renderer.setAnimationLoop((t) => this._frame(t)); }
   _frame(t) { const raw = Math.max(0, (t - this.last) / 1000); this.last = t; this.perf.frame(raw); this.tick(Math.min(raw, .1)); this.pipe.render(Math.min(raw, .1), this.time); }
   // dt saniyelik simülasyon + görsel güncelleme (test ortamı bunu doğrudan da çağırabilir)
   tick(dt) {
@@ -118,7 +129,7 @@ export class Game {
     const s = this.sess, pc = this.pc, st = this.tower.stack; this.n = (this.n || 0) + 1; let inp;
     if (this.menu) { inp = { mx: 0, mz: 0, ctrl: this.menu.input(st) }; } else inp = this.input.enabled ? this.input.read(DT) : { mx: 0, mz: 0, ctrl: 0 };
     if (s) {
-      s.danger = Math.max(0, s.danger - DT * 2.4); s.wind = 0; pc.push.x = pc.push.z = 0; pc.surface = 'normal'; const locked = s.cine || s.over || s.race?.locked; if (locked) { inp.mx = inp.mz = inp.ctrl = 0; inp.sprint = false; this.input.takeJump(); } else inp.jump = this.input.takeJump();
+      s.danger = Math.max(0, s.danger - DT * 2.4); s.wind = 0; pc.push.x = pc.push.z = 0; pc.surface = 'normal'; const locked = s.cine || s.over || s.race?.locked; if (locked) { inp.mx = inp.mz = inp.ctrl = 0; inp.sprint = false; this.input.takeJump(); } else inp.jump = this.input.takeJump(); s.race?.pre(inp, s, DT);
       for (const c of s.chunks) { const vis = c.z0 > pc.pos.z - 46 && c.z1 < pc.pos.z + 18; if (s.race) { if (vis !== c.vis) { c.vis = vis; c.group.visible = vis; c.hazards.forEach(h => h.group.visible = vis); } c.update(DT, this.world); } else { if (vis !== c.vis) { c.vis = vis; c.group.visible = vis; c.hazards.forEach(h => h.group.visible = vis); c.pickups.forEach(p => { if (p.mesh) p.mesh.visible = vis; }); } if (vis) c.update(DT, this.world); } if (pc.ground && pc.pos.y < .05) for (const z of c.zones) if (((pc.pos.x - z.x) / z.rx) ** 2 + ((pc.pos.z - z.z) / z.rz) ** 2 < 1) pc.surface = 'ice'; }
       this.col.dynamic = s.chunks.filter(c => c.vis || s.race).flatMap(c => c.hazards.flatMap(h => h.shapes)); pc.push.x += s.wind * 2.4;
     }
@@ -184,7 +195,7 @@ export class Game {
     }
     this.fx.update(sdt); this.env.update(dt, this.menu ? { x: 0, z: 0 } : pos); this.audio.listener.x = pos.x; this.audio.listener.z = pos.z; this.audio.update(dt, { playing: !!s && !s.over && !s.cine, risk, panic });
     this.player.headPos(this.head); this.pipe.face = s && !s.cine && !s.over && this.ui.hud.faceVisible ? { visible: true, rect: this.ui.hud.faceRect(), head: this.head, yaw: this.player.yaw } : null; if (this.pipe.face) this.pipe.faceBg.set(panic > .7 ? '#e63946' : panic > .4 ? '#ff8a1f' : '#ffc629');
-    if (s?.race && !s.closed) { this.ui.rhud.update(s.race.hud(), this.time, this.touch); }
+    if (s?.race && !s.closed) { this.ui.rhud.update(s.race.hud(), this.time, this.touch, this.room.weak); }
     if (s && !s.cine && !s.closed) this.ui.hud.update(dt, { s, stack: st, risk, panic, count: this.tower.count, loose: this.physics.loose, rule: RULE_SECONDS, dist: s.endless ? s.score.dist : Math.max(0, -(s.trigger - pc.pos.z)), total: s.endless ? 1 : -(s.trigger + 4.5), touch: this.touch, fps: this.perf.fps, stats: this.pipe.stats, tier: this.perf.info.name, bodies: this.physics.counts() });
   }
   _steps(dt, pos) { const k = Math.floor(this.player.phase / Math.PI); if (k !== this.stepK && this.pc.ground && this.pc.speed > .8) { this.audio.play(this.pc.surface === 'ice' ? 'wetstep' : 'step', { vol: .5 + this.pc.speed * .05, f: { terrace: 420, lobby: 620 }[this.env.theme.id] || 900 }); if (this.pc.sprinting) this.fx.dust(pos, '#d9cbb2', 2, .28); if (this.pc.surface === 'ice') this.fx.splash(pos, '#bfe9ff', 6, 1.6); } this.stepK = k; }

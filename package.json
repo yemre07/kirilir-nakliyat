@@ -1,2 +1,2 @@
 { "name": "kirilir-nakliyat-3d", "version": "1.0.0", "private": true, "type": "module",
-  "scripts": { "test": "node tests/stack.test.mjs" } }
+  "scripts": { "test": "node tests/stack.test.mjs && node tests/match.test.mjs" } }

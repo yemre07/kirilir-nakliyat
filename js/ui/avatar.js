@@ -1,0 +1,12 @@
+// Kuryenin gardırobundan üretilen küçük SVG portre. Lobi, sıralama, hedef seçimi ve kürsü aynı yüzü kullanır.
+import { COSMETICS } from '../data/cosmetics.js';
+const HAT = {
+  kasket: '<path d="M17 24q0-13 15-13t15 13z" fill="#ffb703"/><path d="M30 22h23q0 5-6 5H30z" fill="#e4572e"/>', fes: '<path d="M22 24l3-15h14l3 15z" fill="#c1121f"/><path d="M34 9q9 1 9 11" stroke="#14171f" stroke-width="2" fill="none"/>', baret: '<path d="M16 24q0-14 16-14t16 14z" fill="#ffd23f"/><path d="M13 23h38v4H13z" fill="#e0a100"/><path d="M29 10h6v13h-6z" fill="#fff3b0"/>',
+  asci: '<path d="M21 24V15q-7-2-3-8 3-4 7-2 7-6 14 0 5-2 7 2 4 6-3 8v9z" fill="#fff"/>', silindir: '<path d="M22 22V5h20v17z" fill="#17171f"/><path d="M14 22h36v4H14z" fill="#17171f"/><path d="M22 17h20v4H22z" fill="#c1121f"/>', tac: '<path d="M18 24V10l7 6 7-9 7 9 7-6v14z" fill="#f0b53a"/><circle cx="32" cy="19" r="2.4" fill="#e63946"/>',
+};
+const ST = { pala: ['#3b2314', 'M32 43q-6-5-15 3 8 5 15 0 7 5 15 0-9-8-15-3z'], burma: ['#2a1a12', 'M32 43q-5-4-10 0-5 3-6-3-2 9 6 8 6 0 10-3 4 3 10 3 8 1 6-8-1 6-6 3-5-4-10 0z'], firca: ['#17120e', 'M27 41h10v5H27z'], beyaz: ['#f1f1f1', 'M32 42q-7-4-16 5 9 6 16 0 7 6 16 0-9-9-16-5z'], altin: ['#f0b53a', 'M32 43q-6-5-15 3 8 5 15 0 7 5 15 0-9-8-15-3z'] };
+const GL = { yok: '', yuvarlak: '<g fill="rgba(255,255,255,.35)" stroke="#17171f" stroke-width="2"><circle cx="25" cy="33" r="5.5"/><circle cx="39" cy="33" r="5.5"/><path d="M30.500 33h3"/></g>', gunes: '<path d="M17 29h30v3q-2 8-8 7-5 0-7-6-2 6-7 6-6 1-8-7z" fill="#11131c"/>', kalp: '<g fill="#ff4d8d"><path d="M25 40l-7-7q-1-5 4-5 2 0 3 2 1-2 3-2 5 0 4 5z"/><path d="M39 40l-7-7q-1-5 4-5 2 0 3 2 1-2 3-2 5 0 4 5z"/></g>' };
+export function avatar(look = {}, color = '#ffc629') {
+  const o = COSMETICS.outfit.items.find(i => i.id === look.outfit) || COSMETICS.outfit.items[0], s = ST[look.stache] || ST.pala;
+  return `<svg class="av" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="${color}"/><path d="M10 58q2-13 22-13t22 13a32 32 0 0 1-44 0z" fill="${o.shirt}"/><path d="M22 47l10 12 10-12 6 3-4 13a32 32 0 0 1-24 0l-4-13z" fill="${o.vest}"/><ellipse cx="32" cy="34" rx="15" ry="16" fill="#f3c9a5"/><circle cx="25.500" cy="33" r="2.300" fill="#17171f"/><circle cx="38.500" cy="33" r="2.300" fill="#17171f"/><ellipse cx="32" cy="38.500" rx="3.600" ry="3" fill="#e5a37a"/><path d="${s[1]}" fill="${s[0]}"/>${GL[look.glasses] || ''}${HAT[look.hat] || HAT.kasket}</svg>`;
+}
