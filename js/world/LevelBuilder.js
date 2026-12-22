@@ -16,7 +16,7 @@ const FLOOR = {
 };
 
 class ChunkBuilder {
-  constructor(theme, z0, len, seed) { Object.assign(this, { th: theme, z0, len, r: rng(seed + 17), seed }); this.g = group(); this.shapes = []; this.voids = []; this.zones = []; this.hazards = []; this.lights = []; this.pickups = []; this.busy = []; this.trigger = null; }
+  constructor(theme, z0, len, seed, W = HALF_W) { Object.assign(this, { W, th: theme, z0, len, r: rng(seed + 17), seed }); this.g = group(); this.shapes = []; this.voids = []; this.zones = []; this.hazards = []; this.lights = []; this.pickups = []; this.busy = []; this.trigger = null; }
   z(l) { return this.z0 - l; }
   add(o, x, y, l, ry, s) { if (ry !== undefined) o.rotation.y = ry; if (s) o.scale.multiplyScalar(s); o.position.set(x, y, this.z(l)); this.g.add(o); return o; }
   solid(x, l, hx, hz, y1, o = {}) { this.shapes.push({ x, z: this.z(l), hx, hz, y0: 0, y1, ...o }); }
@@ -36,8 +36,8 @@ class ChunkBuilder {
 }
 
 // ——— Tema gövdesi: zemin, duvar, yan dekor ———
-function shell(b, o = {}) {
-  const { th, len, r } = b, W = HALF_W, fl = FLOOR[th.id](), z = b.z(len / 2), A = th.accent;
+export function shell(b, o = {}) {
+  const { th, len, r, W } = b, fl = FLOOR[th.id](), z = b.z(len / 2), A = th.accent;
   const slab = (a, c) => { if (c - a > .01) b.g.add(mesh(G.bx(W * 2 + (th.id === 'terrace' ? 1.2 : .6), .4, +(c - a).toFixed(2)), fl, 0, -.2, b.z((a + c) / 2))); };
   if (o.hole) { slab(0, o.hole[0]); slab(o.hole[1], len); } else slab(0, len);
   for (const s of [1, -1]) b.shapes.push({ x: s * (W + .5), z, hx: .5, hz: len / 2 + .05, y0: -3, y1: th.id === 'terrace' ? 3 : 8 });
@@ -69,19 +69,19 @@ function shell(b, o = {}) {
     b.add(b.seed % 2 ? Pr.discoBall() : Pr.chandelier(.95), b.seed % 4 < 2 ? 3 : -3, 6.6, len * .5); beam(b, '#f6ecf8');
   }
 }
-function beam(b, c, glow) { const m = M(c, { r: .4 }); b.g.add(mesh(G.box(11.8, .5, .6, .06), m, 0, 6.4, b.z(.1))); if (glow) b.g.add(mesh(G.bx(11, .05, .62), glow, 0, 6.14, b.z(.1))); for (const s of [1, -1]) b.g.add(mesh(G.box(.5, 1.1, .56, .05), m, s * 5.4, 5.9, b.z(.1))); }
+function beam(b, c, glow) { const m = M(c, { r: .4 }); b.g.add(mesh(G.box(b.W * 2 + .8, .5, .6, .06), m, 0, 6.4, b.z(.1))); if (glow) b.g.add(mesh(G.bx(b.W * 2, .05, .62), glow, 0, 6.14, b.z(.1))); for (const s of [1, -1]) b.g.add(mesh(G.box(.5, 1.1, .56, .05), m, s * (b.W - .1), 5.9, b.z(.1))); }
 
 // Yolun ortasına konan tema engeli
-function block(b, x, l, k = 0) {
+export function block(b, x, l, k = 0) {
   const id = b.th.id; if (id === 'lobby') { if (k % 2) { b.add(Pr.luggageCart(), x, 0, l, .2); b.solid(x, l, .65, .42, 1.9); } else { b.add(Pr.sofa(k ? '#3a4f8f' : '#b5532f'), x, 0, l); b.solid(x, l, 1.02, .42, .95); } }
   else if (id === 'terrace') { if (k % 2) { b.add(Pr.umbrella('#17c3b2', '#fff4e0', l), x, 0, l); b.round(x, l, .34, 2.4); } else { b.add(Pr.planter('#e0a57c'), x, 0, l); b.solid(x, l, .68, .32, .95); } }
   else if (id === 'museum') { if (k % 2) { b.add(Pr.robotStatue(k), x, 0, l); b.solid(x, l, .57, .57, 2.4); } else { b.add(Pr.displayCase(k), x, 0, l); b.solid(x, l, .5, .5, 1.75); b.light(x, 2.2, l, '#7fe0ff', .5); } }
   else { b.add(Pr.partyTable(k), x, 0, l); b.round(x, l, .6, 1.25); }
 }
-const sign = (b, text, x, l, ry = 0) => { const y = M('#ffd23f', { r: .5 }), t = Tex.label(text, { w: 300, h: 420, size: 74, stripes: false }), g = group(Pr.contact(.4)); for (const s of [1, -1]) g.add(mesh(G.box(.5, .74, .03, .012), y, 0, .37, .13 * s, -.3 * s), mesh(G.pl(.44, .62), M('#fff', { r: .6, map: t }), 0, .385, .1505 * s, -.3 * s, s < 0 ? P : 0)); g.children.forEach((c, i) => { if (i === 4) { c.rotation.set(-.3, P, 0); c.rotation.order = 'YXZ'; } }); b.add(g, x, 0, l, ry); };
+export const sign = (b, text, x, l, ry = 0) => { const y = M('#ffd23f', { r: .5 }), t = Tex.label(text, { w: 300, h: 420, size: 74, stripes: false }), g = group(Pr.contact(.4)); for (const s of [1, -1]) g.add(mesh(G.box(.5, .74, .03, .012), y, 0, .37, .13 * s, -.3 * s), mesh(G.pl(.44, .62), M('#fff', { r: .6, map: t }), 0, .385, .1505 * s, -.3 * s, s < 0 ? P : 0)); g.children.forEach((c, i) => { if (i === 4) { c.rotation.set(-.3, P, 0); c.rotation.order = 'YXZ'; } }); b.add(g, x, 0, l, ry); };
 
 // ——— Parça tarifleri ———
-const KINDS = {
+export const KINDS = {
   start(b) {
     shell(b, { bare: true }); const A = b.th.accent;
     b.g.add(mesh(G.circ(1.25, 44), Decal(Tex.label('BAŞLA', { w: 512, h: 512, bg: '#ffc629', fg: '#14213d', border: null, size: 150 }), '#fff', .95), 0, .03, b.z(4.5), -P / 2), mesh(G.ring(1.25, 1.42, 44), Glow(A, 1.3), 0, .032, b.z(4.5), -P / 2));
@@ -132,7 +132,7 @@ function bucket(b, x, l) { const g = group(mesh(G.cyl(.2, .15, .34, 20, true), M
 function wallWithDoor(b, l, hw) { const id = b.th.id, W = HALF_W, m = id === 'lobby' ? M('#ffffff', { r: .8, map: Tex.damask('lob', '#7d1f2b', '#a8393f'), uv: 2.1 }) : id === 'museum' ? M('#ffffff', { r: .55, m: .25, map: Tex.metal('mus', '#22305e'), uv: 2.75 }) : id === 'terrace' ? M('#e0a57c', { r: .9 }) : M('#ffffff', { r: .8, map: Tex.damask('bal', '#4a1b63', '#71308d'), uv: 2.3 }), w = W - hw - .2; for (const s of [1, -1]) { const x = s * (hw + .2 + w / 2); b.g.add(mesh(G.bx(w, 3.6, .35), m, x, 1.8, b.z(l)), mesh(G.box(w, .2, .45, .04), gold(), x, .1, b.z(l)), mesh(G.box(.26, 3.3, .5, .05), gold(), s * (hw + .12), 1.65, b.z(l))); b.solid(x - s * .1, l, w / 2 + .1, .18, 3.6); } b.g.add(mesh(G.bx(W * 2, .7, .35), m, 0, 3.55, b.z(l)), mesh(G.box(hw * 2 + .5, .26, .52, .05), gold(), 0, 3.12, b.z(l)), mesh(G.box(W * 2, .14, .5, .04), gold(), 0, 3.95, b.z(l))); }
 
 export function buildChunk(kind, params, theme, z0, len, seed, scene) {
-  const b = new ChunkBuilder(theme, z0, len, seed); KINDS[kind](b, params || {}); if (params?.pkg) b.pickups.push({ x: params.pkg[0], z: b.z(params.pkg[1]), y: params.pkg[2] || .55 });
+  const b = new ChunkBuilder(theme, z0, len, seed, params?.W); KINDS[kind](b, params || {}); if (params?.pkg) b.pickups.push({ x: params.pkg[0], z: b.z(params.pkg[1]), y: params.pkg[2] || .55 });
   b.finish(); scene.add(b.group); b.hazards.forEach(h => scene.add(h.group)); b.kind = kind; b.z1 = z0 - len; b.theme = theme; b.time = seed * 3.1;
   if (kind === 'finish') { b.garageNode = b.group.children.find(c => c.name === 'garage'); b.garageNode.userData.y = b.garageNode.position.y; b.truck = Pr.truck(); b.truck.position.set(0, 0, b.truckZ); scene.add(b.truck); }
   b.pickups.forEach(p => { p.mesh = packageMesh(); p.mesh.position.set(p.x, p.y, p.z); scene.add(p.mesh); });

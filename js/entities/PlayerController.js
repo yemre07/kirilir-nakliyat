@@ -7,7 +7,7 @@ export class PlayerController {
   reset(x, z) {
     Object.assign(this.pos, { x, y: 0, z }); Object.assign(this.vel, { x: 0, y: 0, z: 0 }); this.prev = { x, y: 0, z };
     this.ground = true; this.coyote = 0; this.buffer = 0; this.surface = 'normal'; this.stun = 0; this.sprinting = false; this.acc = { x: 0, y: 0, z: 0 }; this.landed = 0; this.jumped = false;
-    this.safe = { x, z }; this.push = { x: 0, z: 0 }; this.slipAmt = 0; this.jolt = 0; this.airTime = 0; this.stepLift = 0;
+    this.safe = { x, z }; this.push = { x: 0, z: 0 }; this.slipAmt = 0; this.jolt = 0; this.airTime = 0; this.stepLift = 0; this.boost = 1;
   }
   knock(dx, dz, p) { this.vel.x += dx * p; this.vel.z += dz * p; this.stun = Math.max(this.stun, .32); }
   launch(vy) { this.vel.y = vy; this.ground = false; this.coyote = 0; }
@@ -18,7 +18,7 @@ export class PlayerController {
     this.landed = 0; this.jumped = false; this.stun = Math.max(0, this.stun - dt);
     let mx = inp.mx, mz = inp.mz; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     this.sprinting = inp.sprint && l > .1;
-    const max = this.sprinting ? SPRINT : WALK, ice = this.surface === 'ice' && this.ground;
+    const max = (this.sprinting ? SPRINT : WALK) * this.boost, ice = this.surface === 'ice' && this.ground;
     this.slipAmt += ((ice ? 1 : 0) - this.slipAmt) * Math.min(1, dt * 8);
     let a = !this.ground ? 9 : ice ? 5.5 : l > .1 ? 21 : 26; if (this.stun > 0) a *= .3;
     const tx = mx * max * (ice ? 1.12 : 1), tz = mz * max * (ice ? 1.12 : 1), dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz);

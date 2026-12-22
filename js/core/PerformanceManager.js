@@ -4,7 +4,7 @@ const TIERS = [ // dpr, gölge, bloom, msaa, parçacık
   { name: 'Yüksek', dpr: 1.35, shadow: 2048, bloom: true, particles: 1 }, { name: 'Ultra', dpr: 2, shadow: 4096, bloom: true, particles: 1.2 } ];
 export class PerformanceManager {
   constructor(apply) { this.apply = apply; this.mode = 'auto'; this.tier = 2; this.acc = 0; this.n = 0; this.fps = 60; this.good = 0; this.bad = 0; this.cool = 3; this.ups = 0; }
-  setMode(m) { this.mode = m; const i = { low: 0, medium: 1, high: 2, ultra: 3 }[m]; this.tier = i ?? 2; this.bad = this.good = 0; this.cool = 3; this.apply(TIERS[this.tier]); }
+  setMode(m) { this.mode = m; const i = { low: 0, medium: 1, high: 2, ultra: 3 }[m]; this.tier = i ?? (matchMedia('(pointer:coarse)').matches ? 1 : 2); this.bad = this.good = 0; this.cool = 3; this.apply(TIERS[this.tier]); }
   frame(dt) {
     if (dt > .5) return; this.acc += dt; this.n++; if (this.acc < .5) return; this.fps = this.n / this.acc; this.acc = 0; this.n = 0; if (this.mode !== 'auto') return; if (this.cool > 0) { this.cool -= .5; return; }
     this.bad = this.fps < 48 ? this.bad + 1 : 0; this.good = this.fps > 57 ? this.good + 1 : 0;
